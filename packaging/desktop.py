@@ -141,7 +141,7 @@ def macos(build, deploy, worker, version, arch):
 def main():
     if sys.platform not in {"darwin", "win32"}:
         raise SystemExit("Use packaging/arch.sh on Arch Linux")
-    version = (ROOT / "VERSION").read_text(encoding="ascii").strip()
+    version = (ROOT / "VERSION.txt").read_text(encoding="ascii").strip()
     if not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", version):
         raise SystemExit("Expected a numeric release version")
     arch = platform.machine().lower().replace("amd64", "x86_64")

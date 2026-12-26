@@ -2,7 +2,7 @@
 # Native Arch x86-64 bundle. Qt is provided by pacman. The SDK remains opt-in.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-version="$(tr -d '\r\n' < VERSION)"
+version="$(tr -d '\r\n' < VERSION.txt)"
 [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ && "$(uname -m)" = x86_64 ]]
 build="$(mktemp -d)"
 trap 'rm -rf -- "$build"' EXIT

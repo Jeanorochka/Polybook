@@ -5,7 +5,7 @@ on:
     branches: [main]
     tags: ['v*']
     # GitHub only applies path filters to branch pushes, never tag pushes.
-    paths: [VERSION]
+    paths: [VERSION.txt]
   workflow_dispatch:
     inputs:
       publish:
@@ -35,10 +35,10 @@ jobs:
         name: Validate version and tag
         shell: bash
         run: |
-          version="$(tr -d '\r\n' < VERSION)"
+          version="$(tr -d '\r\n' < VERSION.txt)"
           [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
           if [[ "$GITHUB_REF_TYPE" == tag && "$GITHUB_REF_NAME" != "v$version" ]]; then
-            echo "Tag does not match VERSION" >&2
+            echo "Tag does not match VERSION.txt" >&2
             exit 1
           fi
           echo "number=$version" >> "$GITHUB_OUTPUT"

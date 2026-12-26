@@ -56,7 +56,7 @@ jobs:
             target: Windows-x64
             python: x64
             extension: zip
-          - runner: macos-15
+          - runner: macos-26
             target: macOS-arm64
             python: arm64
             extension: dmg

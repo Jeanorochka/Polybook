@@ -32,6 +32,12 @@ def install_qt(work):
     run(sys.executable, "-m", "aqt", "install-qt", host, "desktop", QT_VERSION, arch,
         "--modules", "qtwebsockets", "--outputdir", sdk, cwd=work)
     deploy, = (sdk / QT_VERSION).glob(f"*/bin/{tool}")
+    # Keep optional database client dependencies out of the bundle. This is
+    # the isolated copy of Qt in the build's temporary directory.
+    drivers = deploy.parent.parent / "plugins/sqldrivers"
+    for driver in drivers.glob("*.dll" if WINDOWS else "*.dylib"):
+        if "qsqlite" not in driver.name.lower():
+            driver.rename(work / driver.name)
     return deploy
 
 
@@ -67,7 +73,9 @@ def smoke_test(app, worker):
         env.pop(key, None)
     if WINDOWS:
         env["QT_QPA_PLATFORM"] = "offscreen"
-        env["PATH"] = os.pathsep.join([env["SystemRoot"], str(Path(env["SystemRoot"]) / "System32")])
+        # os.environ.copy() is a plain dict with upper-case keys on Windows.
+        system_root = Path(env["SYSTEMROOT"])
+        env["PATH"] = os.pathsep.join([str(system_root), str(system_root / "System32")])
     else:
         env["QT_QPA_PLATFORM"] = "cocoa"
         env["PATH"] = "/usr/bin:/bin:/usr/sbin:/sbin"

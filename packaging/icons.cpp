@@ -1,4 +1,4 @@
-// Draw a two-sided depth chart and generate all three application icons.
+// Repackage ui/icon.png as native icons. Run from the repository root:
 // c++ -fPIC -std=c++17 packaging/icons.cpp -o build/icons $(pkg-config --cflags --libs Qt6Gui)
 // ./build/icons
 #include <QBuffer>
@@ -6,8 +6,6 @@
 #include <QFile>
 #include <QImage>
 #include <QMap>
-#include <QPainter>
-#include <QPainterPath>
 
 static void save(const QString &path, const QByteArray &contents)
 {
@@ -18,36 +16,9 @@ static void save(const QString &path, const QByteArray &contents)
 
 int main()
 {
-    QImage original(1024, 1024, QImage::Format_ARGB32_Premultiplied);
-    original.fill(Qt::transparent);
-    QPainter painter(&original);
-    painter.setRenderHint(QPainter::Antialiasing);
-    painter.setPen(Qt::NoPen);
-    painter.setBrush(QColor("#221b25"));
-    painter.drawRoundedRect(QRectF(16, 16, 992, 992), 225, 225);
-    const auto depth = [&](QColor color) {
-        QPainterPath line;
-        line.moveTo(145, 300);
-        line.lineTo(265, 300);
-        line.lineTo(265, 457);
-        line.lineTo(410, 457);
-        line.lineTo(410, 620);
-        QPainterPath area = line;
-        area.lineTo(410, 765);
-        area.lineTo(145, 765);
-        area.closeSubpath();
-        painter.fillPath(area, QColor(color.red(), color.green(), color.blue(), 65));
-        painter.strokePath(line, QPen(color, 76, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
-    };
-    depth(QColor("#41e5ad"));
-    painter.translate(1024, 0);
-    painter.scale(-1, 1);
-    depth(QColor("#ff7794"));
-    painter.setBrush(QColor("#ffda79"));
-    painter.drawEllipse(QPointF(512, 730), 46, 46);
-    painter.end();
-    if (!original.save("ui/icon.png"))
-        qFatal("Unable to write ui/icon.png");
+    const QImage original("ui/icon.png");
+    if (original.isNull() || original.width() != original.height() || original.width() < 1024)
+        qFatal("Expected a square icon of at least 1024 pixels");
     QMap<int, QByteArray> images;
     for (int n : {16, 24, 32, 48, 64, 128, 256, 512, 1024}) {
         QBuffer buffer(&images[n]);

@@ -259,5 +259,18 @@
   "Готово": "Done",
   "Торговый модуль не найден. Переустановите полную версию приложения.": "Trading module missing. Reinstall the complete app package.",
   "Сумма заявки": "Order value",
-  "Открыто": "Open value"
+  "Открыто": "Open value",
+  "Лента сделок": "Trade tape",
+  "Время": "Time",
+  "Пауза": "Paused",
+  "Нет потока": "No stream",
+  "К последним сделкам": "Jump to latest trades",
+  "Приостановить ленту": "Pause tape",
+  "Развернуть ленту": "Expand tape",
+  "Свернуть ленту": "Collapse tape",
+  "Загружаем сделки…": "Loading trades…",
+  "Ожидаем подключения к потоку сделок": "Waiting for the trade stream",
+  "История недоступна. Ждём новых сделок…": "History unavailable. Waiting for new trades…",
+  "Ждём сделок по этому исходу…": "Waiting for trades on this outcome…",
+  "<0,000001": "<0.000001"
 }

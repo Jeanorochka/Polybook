@@ -670,6 +670,136 @@ for line in sys.stdin:
         restored.select("ru");
     }
 
+    void tradeTapeUi()
+    {
+        TestNetwork net;
+        MarketResolver resolver(net);
+        Session session(resolver);
+        OrderBook book(nullptr, &net);
+        Trading trading(session, book);
+        trading.m_firstRun = false;
+        connect(&session, &Session::watch, &book, [&book](const QString &token) {
+            book.clear();
+            book.m_tokenId = token;
+            emit book.tokenIdChanged();
+            book.handleMessage(snapshot(token));
+        });
+        AppLanguage language;
+        language.select("ru");
+        QQmlApplicationEngine engine;
+        QSignalSpy warnings(&engine, &QQmlEngine::warnings);
+        engine.setInitialProperties({{"languagePrefs", QVariant::fromValue(&language)},
+                                     {"session", QVariant::fromValue(&session)},
+                                     {"trading", QVariant::fromValue(&trading)},
+                                     {"book", QVariant::fromValue(&book)},
+                                     {"initialLink", "https://polymarket.com/event/bitcoin-above-100k-on-january-31"}});
+        engine.load(QUrl("qrc:/ui/Main.qml"));
+        QCOMPARE(engine.rootObjects().size(), 1);
+        auto *window = qobject_cast<QQuickWindow *>(engine.rootObjects().first());
+        QVERIFY(window);
+        window->showNormal();
+        window->resize(1440, 842);
+        QVERIFY(QTest::qWaitForWindowExposed(window));
+        QVERIFY(net.last);
+        net.last->finish(200, R"({"markets":[{"question":"Will Bitcoin be above $100,000 on January 31?",
+            "outcomes":["Yes","No"],"clobTokenIds":["11","12"]}]})");
+        QCOMPARE(book.tokenId(), "11");
+
+        auto get = [window](const QString &name) { return itemByName(window->contentItem(), name); };
+        auto click = [&](const QString &name) {
+            auto *item = get(name);
+            QVERIFY2(item && item->isVisible() && item->isEnabled(), qPrintable(name));
+            QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier,
+                              item->mapToScene(item->boundingRect().center()).toPoint());
+        };
+        auto *depth = get("orderBook");
+        auto *orders = get("ordersPanel");
+        auto *tape = get("tradeTape");
+        auto *list = get("tapeList");
+        QVERIFY(depth && orders && tape && list);
+        auto threeColumns = [&] {
+            return orders->isVisible() && tape->isVisible() && tape->width() >= 238
+                && depth->x() + depth->width() < tape->x()
+                && tape->x() + tape->width() < orders->x()
+                && tape->height() == depth->height() && tape->height() == orders->height();
+        };
+        QTRY_VERIFY(threeColumns());
+        QCOMPARE(list->property("count").toInt(), 0); // A snapshot price is not a trade.
+
+        // Only populate the view after selection, without starting an order worker.
+        trading.m_wallet = "demo";
+        trading.m_ordersUpdatedAt = QDateTime::currentDateTime();
+        trading.m_orders = {
+            QVariantMap{{"orderId","bid"}, {"side","BUY"}, {"price","0.520"}, {"size","250"}, {"matched","65"}},
+            QVariantMap{{"orderId","ask"}, {"side","SELL"}, {"price","0.528"}, {"size","150"}, {"matched","0"}}};
+        trading.setBalance("1248.50");
+        emit trading.changed();
+        emit trading.ordersChanged();
+        emit trading.ordersStatusChanged();
+        QTRY_VERIFY(get("editOrder0") && get("editOrder1"));
+
+        const auto now = QDateTime::currentMSecsSinceEpoch();
+        auto print = [&](const QString &token, int seconds, bool buy, double size) {
+            const QJsonObject event{{"event_type", "last_trade_price"}, {"asset_id", token},
+                {"side", buy ? "BUY" : "SELL"}, {"price", buy ? "0.524" : "0.522"},
+                {"size", QString::number(size)}, {"timestamp", QString::number(now + seconds * 1000)}};
+            book.handleMessage(QString::fromUtf8(QJsonDocument(event).toJson(QJsonDocument::Compact)));
+        };
+        for (int i = 27; i >= 0; --i)
+            print("11", -i, i % 5 < 2 || i % 7 == 3, 25 + (i * 73 % 481) + (i % 3) * .25);
+        QTRY_COMPARE(list->property("count").toInt(), 28);
+        QTRY_COMPARE(book.lastPrice(), 0.524);
+        capture(window, "tradeTape");
+
+        click("tapePause");
+        QSignalSpy updates(&book, &OrderBook::tapeChanged);
+        print("11", 1, false, 17.5);
+        QTRY_VERIFY(!updates.isEmpty());
+        QCOMPARE(book.tape().size(), 29);
+        QTRY_COMPARE(book.lastPrice(), 0.522);
+        QCOMPARE(list->property("count").toInt(), 28);
+        click("tapePause");
+        QTRY_COMPARE(list->property("count").toInt(), 29);
+        click("tapeToggle");
+        QTRY_COMPARE(tape->width(), 32.);
+        window->resize(1180, 780);
+        QTRY_VERIFY(orders->mapToScene(QPointF(orders->width(), 0)).x() <= 1180);
+        click("tapeToggle");
+        QTRY_VERIFY(threeColumns());
+        QTRY_COMPARE(list->property("count").toInt(), 29);
+        capture(window, "tradeTape1180");
+
+        window->resize(900, 700);
+        QTRY_VERIFY(orders->y() + orders->height() < tape->y() && orders->x() == tape->x());
+        capture(window, "tradeTapeStacked");
+        click("tapeToggle");
+        QTRY_COMPARE(tape->height(), 34.);
+        click("tapeToggle");
+        QTRY_VERIFY(tape->height() > 100);
+        window->resize(640, 620);
+        QTRY_VERIFY(!orders->isVisible() && depth->width() >= 320 && tape->width() >= 235
+                    && depth->x() + depth->width() < tape->x());
+        window->resize(380, 520);
+        QTRY_VERIFY(depth->height() < tape->y() && depth->width() == tape->width());
+        auto *orderButton = get("orderButton");
+        QVERIFY(orderButton && orderButton->isVisible());
+        QTRY_VERIFY(orderButton->mapToItem(tape, QPointF(0, orderButton->height())).y() < 0);
+        capture(window, "tradeTapeNarrow");
+
+        click("tapePause");
+        QTRY_VERIFY(tape->property("paused").toBool());
+        trading.m_wallet.clear();
+        click("outcome1");
+        QTRY_COMPARE(book.tokenId(), "12");
+        QTRY_VERIFY(!tape->property("paused").toBool());
+        QTRY_COMPARE(list->property("count").toInt(), 0);
+        print("11", 2, true, 12);
+        print("12", 3, false, 45);
+        QTRY_COMPARE(list->property("count").toInt(), 1);
+        QTRY_COMPARE(book.lastPrice(), 0.522);
+        QCOMPARE(warnings.count(), 0);
+    }
+
     void interaction()
     {
         TestNetwork net;

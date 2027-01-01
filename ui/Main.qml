@@ -310,16 +310,32 @@ ApplicationWindow {
             compact: win.compact
             Layout.fillWidth: true
         }
-        RowLayout {
+        Item {
             id: workspace
             visible: win.activeMarket
             Layout.fillWidth: true
             Layout.fillHeight: true
             Layout.minimumWidth: 0
             Layout.minimumHeight: 0
-            spacing: win.width >= 1060 ? 16 : 10
+            readonly property int gap: win.width >= 1060 ? 16 : 10
+            // Keep a single tape alive across resizes, including its paused view.
+            readonly property bool besideBook: win.wide ? width >= 980 : width >= 320 + gap + 235
+            readonly property int ordersWidth: !win.wide ? 0
+                : Math.max(355, Math.min(480, Math.round(width * (besideBook ? 0.295 : 0.35))))
+            readonly property int tapeWidth: tape.collapsed ? 32
+                : win.wide ? Math.max(238, Math.min(370, Math.round(width * 0.24)))
+                : Math.max(235, Math.round(width * 0.39))
+            readonly property int tapeHeight: tape.collapsed ? 34
+                : Math.min(win.wide ? 310 : 232, Math.round(height * (win.wide ? 0.44 : 0.4)))
+
             Book {
                 id: depth
+                objectName: "orderBook"
+                width: Math.max(0, workspace.width
+                    - (win.wide ? workspace.ordersWidth + workspace.gap : 0)
+                    - (workspace.besideBook ? workspace.tapeWidth + workspace.gap : 0))
+                height: Math.max(0, workspace.height
+                    - (!win.wide && !workspace.besideBook ? workspace.tapeHeight + workspace.gap : 0))
                 onLevelChosen: (side, cents) => {
                     if (!win.session.loading && !win.session.error)
                         panel.order(side, cents)
@@ -329,16 +345,22 @@ ApplicationWindow {
                 book: win.book
                 trading: win.trading
                 compact: width < 620
-                Layout.fillWidth: true
-                Layout.fillHeight: true
-                Layout.minimumWidth: 0
-                Layout.minimumHeight: 0
+            }
+            TradeTape {
+                id: tape
+                objectName: "tradeTape"
+                book: win.book
+                sideDock: workspace.besideBook
+                x: sideDock || win.wide ? depth.width + workspace.gap : 0
+                y: sideDock ? 0 : workspace.height - height
+                width: sideDock ? workspace.tapeWidth : win.wide ? workspace.ordersWidth : workspace.width
+                height: sideDock ? workspace.height : workspace.tapeHeight
             }
             OrdersPanel {
                 visible: win.wide
-                Layout.preferredWidth: Math.max(355, Math.min(505, Math.round(workspace.width * 0.35)))
-                Layout.fillHeight: true
-                Layout.minimumHeight: 0
+                x: workspace.width - width
+                width: workspace.ordersWidth
+                height: workspace.besideBook ? workspace.height : Math.max(0, tape.y - workspace.gap)
                 trading: win.trading
                 session: win.session
                 book: win.book

@@ -8,7 +8,7 @@ Paste a Polymarket link, pick an outcome and watch the live order book. Gold mar
 
 On wide screens the **trade tape** sits between the book and **My orders**. Green rows show buys and red rows show sells for the selected outcome. Times are local. Click **Ⅱ** or scroll to inspect a trade, then click **▷** to return to the latest trades. The book keeps updating during a pause.
 
-![Live order book with sample orders highlighted in gold](docs/orderbook-en.png)
+![Trade tape between the book and My orders, with sample orders highlighted in gold](docs/orderbook-en.png)
 
 | System | Getting started |
 | --- | --- |
